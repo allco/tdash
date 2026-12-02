@@ -314,6 +314,12 @@ terminal cell, so emoji take two cells as they do in a terminal. The PNGs are st
 
 - `.github/workflows/post-merge.yml` ("Post merge") checks formatting, vets, tests and builds on
   every push to `main`.
+- After a stable release, its `homebrew` job opens a pull request on
+  [allco/homebrew-tap](https://github.com/allco/homebrew-tap) that bumps `Formula/tdash.rb` with
+  the tap's `scripts/bump.sh`. The tap's CI installs and tests it; merging it ships the release to
+  `brew upgrade`. The job needs the repository secret `HOMEBREW_TAP_TOKEN`: a fine-grained token
+  for `allco/homebrew-tap` with Contents and Pull requests set to read and write. Without it the
+  job only warns.
 - `.github/workflows/release-notes.yml` copies each annotated tag's notes to its release on every
   push to `main`.
 - `.github/workflows/release.yml` runs when a semver tag is pushed. It tests, builds for macOS,

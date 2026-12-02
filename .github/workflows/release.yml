@@ -107,3 +107,49 @@ jobs:
             --notes-file notes.md \
             --verify-tag \
             "${flags[@]}"
+
+  homebrew:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the token
+        id: token
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not set; bump the formula by hand (allco/homebrew-tap: scripts/bump.sh tdash ${{ github.ref_name }})"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.skip != 'true'
+        with:
+          repository: allco/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Open a pull request
+        if: steps.token.outputs.skip != 'true'
+        working-directory: tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          scripts/bump.sh tdash "$VERSION"
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "Formula/tdash.rb is already at $VERSION"
+            exit 0
+          fi
+          branch="tdash-$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add Formula/tdash.rb
+          git commit -m "tdash $VERSION"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --json number -q '.[].number')" ]; then
+            gh pr create --base main --head "$branch" --title "tdash $VERSION" \
+              --body "Bumps tdash to [$VERSION](https://github.com/allco/tdash/releases/tag/$VERSION). Opened by tdash's release workflow."
+          fi
