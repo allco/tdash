@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -70,6 +71,32 @@ func formatValue(v any) string {
 	}
 }
 
+// oneLine makes text from data safe to show on one line: escape sequences and control characters
+// would move the cursor or break the frame, so line breaks become ↵, tabs a space, and the rest
+// is dropped.
+func oneLine(s string) string {
+	return cleanText(strings.NewReplacer("\r\n", "↵", "\n", "↵", "\r", "↵", "\t", " ").Replace(s))
+}
+
+// cleanText is oneLine for text that may keep its line breaks, such as Markdown: CRLF becomes a
+// plain newline, tabs four spaces, and escape sequences and other control characters are dropped.
+func cleanText(s string) string {
+	s = strings.ReplaceAll(ansi.Strip(s), "\r\n", "\n")
+	if !strings.ContainsFunc(s, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteString("    ")
+		case r == '\n' || !unicode.IsControl(r):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // plain turns decoded data back into types encoding/json can marshal.
 func plain(v any) any {
 	switch t := v.(type) {
@@ -100,8 +127,9 @@ type mdPane struct {
 func (p *mdPane) SetData(v any) error {
 	switch t := v.(type) {
 	case string:
-		p.text = t
+		p.text = cleanText(t)
 		p.count = 0
+		t = p.text
 		for l := range strings.SplitSeq(t, "\n") {
 			if strings.TrimSpace(l) != "" {
 				p.count++
@@ -111,7 +139,7 @@ func (p *mdPane) SetData(v any) error {
 		lines := make([]string, len(t))
 		p.count = 0
 		for i, l := range t {
-			lines[i] = formatValue(l)
+			lines[i] = cleanText(formatValue(l))
 			if strings.TrimSpace(lines[i]) != "" {
 				p.count++
 			}
@@ -181,7 +209,7 @@ func (p *tablePane) SetData(v any) error {
 			// An array of arrays: the first row is the header, unless columns are configured.
 			if len(cols) == 0 {
 				for i, h := range arr[0].([]any) {
-					cols = append(cols, Column{Key: strconv.Itoa(i), Title: formatValue(h)})
+					cols = append(cols, Column{Key: strconv.Itoa(i), Title: oneLine(formatValue(h))})
 				}
 				arr = arr[1:]
 				p.raw = arr
@@ -191,7 +219,7 @@ func (p *tablePane) SetData(v any) error {
 				row := make([]string, len(cols))
 				for i, c := range cols {
 					if n, err := strconv.Atoi(c.Key); err == nil && n < len(ra) {
-						row[i] = formatValue(ra[n])
+						row[i] = oneLine(formatValue(ra[n]))
 					}
 				}
 				p.rows = append(p.rows, row)
@@ -221,9 +249,9 @@ func (p *tablePane) SetData(v any) error {
 		row := make([]string, len(cols))
 		for i, c := range cols {
 			if obj, ok := r.(*Object); ok {
-				row[i] = formatValue(obj.Vals[c.Key])
+				row[i] = oneLine(formatValue(obj.Vals[c.Key]))
 			} else if c.Key == "value" {
-				row[i] = formatValue(r)
+				row[i] = oneLine(formatValue(r))
 			}
 		}
 		p.rows = append(p.rows, row)
@@ -591,7 +619,7 @@ func toSeries(v any) ([]series, error) {
 			}
 			name, _ := so.Get("name")
 			color, _ := so.Get("color")
-			out = append(out, series{name: formatValue(name), color: formatValue(color), ys: ys})
+			out = append(out, series{name: oneLine(formatValue(name)), color: formatValue(color), ys: ys})
 		}
 		return out, nil
 	}
@@ -841,7 +869,7 @@ func (p *histPane) SetData(v any) error {
 				if !ok {
 					return errors.New(`histogram bars want {"label", "value": number}`)
 				}
-				p.bars = append(p.bars, bar{formatValue(l), f})
+				p.bars = append(p.bars, bar{oneLine(formatValue(l)), f})
 			default:
 				return errors.New("histogram data wants numbers or {label, value} bars")
 			}

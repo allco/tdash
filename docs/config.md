@@ -230,6 +230,11 @@ A pane's `data` has at most one source:
 `select` works with any source. With `supplier`, set `format`, `refresh` and `timeout` on the
 supplier itself.
 
+Text from data is cleaned before it is shown, so it can't break the layout. In table cells,
+chart and histogram labels, column titles from data and title placeholders, a line break shows as
+`↵` and a tab as a space. Markdown keeps its line breaks and turns a tab into four spaces.
+Escape sequences (such as colors in command output) and other control characters are dropped.
+
 ## Sources
 
 A source is a command or a URL. Each top-level supplier needs exactly one of them. A pane's `data`

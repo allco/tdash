@@ -755,3 +755,39 @@ func TestTitleLoadingMarkAndCut(t *testing.T) {
 		t.Errorf("top border %q, want the title without its placeholder and with ⟳", top)
 	}
 }
+
+func TestControlCharsInData(t *testing.T) {
+	if got := oneLine("python3 - <<'E'\np=1\r\nq\t2\x1b[31mred\x1b[0m\x07"); got != "python3 - <<'E'↵p=1↵q 2red" {
+		t.Errorf("oneLine = %q", got)
+	}
+	if got := cleanText("a\r\nb\tc\x1b[2Jd"); got != "a\nb    cd" {
+		t.Errorf("cleanText = %q", got)
+	}
+
+	m, _ := titleModel(t, `{"layout": {"rows": [{"panes": [
+	  {"type": "table", "title": "Jobs", "data": {"command": "true"}}
+	]}]}}`)
+	ps := m.panes[0]
+	if err := ps.pane.SetData(mustJSON(t, `[{"id": "ad200", "cmd": "python3 - <<'E'\np='x'\nb=\"- [DO\"\nE"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	m.sources[ps.srcKey].has = true
+	lines := m.frame(0, 60, 6)
+	if len(lines) != 6 {
+		t.Fatalf("frame has %d lines, want 6", len(lines))
+	}
+	for i, l := range lines {
+		if strings.ContainsAny(l, "\n\r\t") || ansi.StringWidth(l) != 60 {
+			t.Errorf("line %d is broken: %q", i, l)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, s string) any {
+	t.Helper()
+	v, err := decodeJSON([]byte(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}

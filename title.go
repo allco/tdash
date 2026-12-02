@@ -174,6 +174,6 @@ func (m *model) title(ps *paneState) string {
 		if err != nil {
 			return "", false
 		}
-		return formatValue(v), true
+		return oneLine(formatValue(v)), true
 	})
 }

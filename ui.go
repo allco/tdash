@@ -1086,7 +1086,7 @@ func (m *model) frame(i, w, h int) []string {
 	var errLines []string
 	if ps.err != nil {
 		e := attrs{fg: "196"}
-		errLines = wrapSegs([]seg{{ps.err.Error(), e}}, iw, seg{"✗ ", e}, seg{"  ", e})
+		errLines = wrapSegs([]seg{{oneLine(ps.err.Error()), e}}, iw, seg{"✗ ", e}, seg{"  ", e})
 		errLines = errLines[:min(len(errLines), max(1, ih/2))]
 	}
 	var c content
@@ -1095,6 +1095,16 @@ func (m *model) frame(i, w, h int) []string {
 		c = ps.pane.Content(iw, ih-len(errLines), focused)
 	case ps.err == nil && src.slow():
 		c = content{body: []string{dimStyle.Render("loading…")}, cursor: -1}
+	}
+
+	// A line break or tab that got past the panes would break the frame; panes clean their data,
+	// so this is only a guard.
+	for _, ls := range [][]string{c.header, c.body} {
+		for i, l := range ls {
+			if strings.ContainsAny(l, "\r\n\t") {
+				ls[i] = strings.NewReplacer("\r\n", "↵", "\n", "↵", "\r", "↵", "\t", " ").Replace(l)
+			}
+		}
 	}
 
 	ps.topH = len(errLines) + len(c.header)

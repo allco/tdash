@@ -315,6 +315,11 @@ A config can run arbitrary commands, so it should be treated like a script:
 
 ## 5. Pane types
 
+Text from data is cleaned before it is shown, so it can't break the layout. In table cells,
+chart and histogram labels, column titles from data and title placeholders, a line break shows as
+`↵` and a tab as a space. Markdown keeps its line breaks and turns a tab into four spaces.
+Escape sequences (such as colors in command output) and other control characters are dropped.
+
 ### 5.1 `table`
 
 Data is an array of objects or an array of arrays.
